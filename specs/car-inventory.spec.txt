@@ -1,0 +1,25 @@
+Car Inventory Manager — Product Specification
+
+Build a React + TypeScript frontend inside the provided Vite boilerplate. The app uses Apollo Client against a mock GraphQL API (MSW). Do not add a real backend.
+
+Required features:
+1. Display a list of cars from the GetCars GraphQL query (already defined in src/graphql/queries.ts).
+2. Each car shows: make, model, year, color, and a responsive image.
+3. Responsive images: use the car's mobile URL when viewport ≤ 640px, tablet URL for 641–1023px, desktop URL for ≥ 1024px.
+4. Present each car in a Material UI Card component.
+5. Search bar to filter cars by model name (case-insensitive substring).
+6. Sorting controls: sort by year or by make, ascending or descending.
+7. Extract data fetching into a custom hook useCars() that wraps the GetCars query.
+8. "Add Car" form with fields make, model, year, color. Submit via the AddCar GraphQL mutation and refresh the list.
+9. Unit tests for the main App integration, filter hook logic, and at least one presentational component.
+
+Optional (implement if time allows):
+- useCarFilters() hook combining search, optional year filter, and sort state.
+- Year dropdown filter alongside model search.
+- Remove or replace the Example.tsx placeholder component.
+
+Technical constraints:
+- Import GraphQL operations from @/graphql/queries.
+- Use @/types for the Car interface.
+- Keep main.tsx, mocks, and Apollo client configuration unchanged unless necessary.
+- Tests should use Vitest and @testing-library/react; use MockedProvider for GraphQL in component tests.

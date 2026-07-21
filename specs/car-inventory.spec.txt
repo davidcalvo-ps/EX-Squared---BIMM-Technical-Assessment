@@ -10,8 +10,15 @@ Required features:
 5. Search bar to filter cars by model name (case-insensitive substring).
 6. Sorting controls: sort by year or by make, ascending or descending.
 7. Extract data fetching into a custom hook useCars() that wraps the GetCars query.
-8. "Add Car" form with fields make, model, year, color. Submit via the AddCar GraphQL mutation and refresh the list.
-9. Unit tests for the main App integration, filter hook logic, and at least one presentational component.
+8. "Add Car" form with fields make, model, year, color. Submit via the AddCar GraphQL mutation and refresh the list. Validate that all fields are present and year is a number before submitting.
+9. Unit tests covering at least:
+   - Initial load of vehicles + loading state
+   - Error handling when the list query fails
+   - Search by model
+   - Sort by year and sort by make
+   - Responsive image breakpoint selection (mobile / tablet / desktop)
+   - Add Car form validation and successful mutation submit
+   - Main App integration with MockedProvider
 
 Optional (implement if time allows):
 - useCarFilters() hook combining search, optional year filter, and sort state.

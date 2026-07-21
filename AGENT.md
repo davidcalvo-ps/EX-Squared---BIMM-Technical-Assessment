@@ -13,9 +13,12 @@ cd agent && npm install && cd ..
 cp .env.example .env
 # Set OPENAI_API_KEY or ANTHROPIC_API_KEY
 
-# 3. Run the agent
+# 3. Run the agent (primary sample spec)
 cd agent
 npm run dev -- --spec ../specs/car-inventory.spec.txt --output ../generated-app-run --provider openai
+
+# 3b. Generalization check (slightly different spec — title, no year filter)
+npm run dev -- --spec ../specs/car-inventory-variant.spec.txt --output ../generated-app-variant --provider openai
 
 # 4. Run the generated app
 cd ../generated-app-run
@@ -32,28 +35,35 @@ flowchart TD
   A[CLI: spec file] --> B[Copy boilerplate]
   B --> C[Planner LLM]
   C --> D[Ordered tasks]
-  D --> E[Generator LLM per task]
+  D --> E[Generator LLM — parallel waves]
   E --> F[Write files]
-  F --> G{typecheck + vitest}
-  G -->|pass| H[Done]
-  G -->|fail| I[Fixer LLM]
-  I --> G
+  F --> G[Reviewer LLM]
+  G --> H{typecheck + vitest + build}
+  H -->|pass| I[Done + usage report]
+  H -->|fail| J[Fixer LLM]
+  J --> H
 ```
 
 | Step | Module | Responsibility |
 |------|--------|----------------|
 | Copy | `tools.ts` | Copies repo boilerplate excluding `agent/`, `generated-app/`, `specs/` |
-| Plan | `planner.ts` | LLM decomposes spec → JSON task list; topological sort by dependencies |
-| Generate | `generator.ts` | One LLM call per task; writes `src/**` files with schema-enforced JSON |
-| Validate | `validator.ts` | `npm run typecheck` + `npm run test` |
-| Fix | `validator.ts` | On failure, LLM receives errors + file snapshot; retries up to `--max-retries` |
+| Plan | `planner.ts` | LLM decomposes **the given spec** → JSON task list; topological sort by dependencies |
+| Generate | `generator.ts` | Dependency waves: independent tasks run in parallel; each call gets prior file context |
+| Review | `reviewer.ts` | Secondary LLM pass against the spec; may patch files before shell validation |
+| Validate | `validator.ts` | `npm run typecheck` + `npm run test` + `npm run build` |
+| Fix | `validator.ts` | Dedicated fixer persona; retries up to `--max-retries` (default 2) |
+| Metering | `llm.ts` | Token usage, cache hits, estimated USD cost; exponential backoff on API errors |
 
 ### Design decisions
 
-- **Plain TypeScript loop** instead of LangGraph/CrewAI — keeps the agent auditable in ~400 lines and easy to run without extra services.
-- **Task-per-LLM-call** — avoids one giant prompt; each step gets only relevant file context (capped ~24k chars).
-- **Zod schemas** — planner and generator outputs are parsed and validated; reduces silent JSON drift.
-- **Shell validation** — real `tsc` and Vitest output is fed back to the fixer (not a second “did it look good?” LLM-only check).
+- **Plain TypeScript loop** instead of LangGraph/CrewAI — keeps the agent auditable and easy to run without extra services.
+- **Role separation** — Planner, Generator, Reviewer, and Fixer use distinct system prompts (not one mega-prompt).
+- **Spec-driven generation** — product behavior comes from the input spec file, not hardcoded Car Inventory UI in prompts. A variant spec (`car-inventory-variant.spec.txt`) is included to demonstrate generalization.
+- **Task-per-LLM-call** — avoids one giant prompt; each step gets relevant file context (capped ~24k chars), including previously generated sources.
+- **Zod schemas** — planner, generator, and reviewer outputs are parsed and validated.
+- **Shell validation + LLM review** — Vitest/tsc/build catch runtime/type issues; the reviewer catches spec gaps earlier.
+- **In-run response cache** — identical message payloads reuse prior LLM responses within a single run.
+- **Parallel generation** — tasks whose dependencies are satisfied run concurrently in waves.
 
 ### LLM choice
 
@@ -63,32 +73,41 @@ Reason: OpenAI’s JSON adherence and wide availability; Anthropic as a drop-in 
 
 ### Approximate cost per run
 
-| Provider | Typical tasks | Est. tokens | Est. cost |
-|----------|---------------|-------------|-----------|
-| GPT-4o | 8–12 tasks + 0–2 fix rounds | ~80k–150k | ~$0.40–$1.00 |
-| Claude Sonnet | same | similar | ~$0.50–$1.20 |
+Printed at the end of every run from live token usage. Rough guide:
 
-Actual cost depends on spec length and retry count.
+| Provider | Typical work | Est. tokens | Est. cost |
+|----------|--------------|-------------|-----------|
+| GPT-4o | ~8–12 tasks + review + 0–2 fix rounds | ~100k–180k | ~$0.50–$1.50 |
+| Claude Sonnet | same | similar | ~$0.60–$1.80 |
+
+Actual cost depends on spec length, parallel waves, and retry count.
 
 ### What worked well
 
-- Separating **plan** vs **generate** improved file cohesion (hooks before components).
-- Feeding **boilerplate context** (queries, types, Example.tsx) reduced invalid imports.
-- **Vitest in the loop** catches Apollo/MUI integration mistakes.
+- Separating **plan / generate / review / fix** improved cohesion and recovery.
+- Feeding **boilerplate + prior generated files** reduced invalid imports.
+- **Vitest + typecheck + build** in the loop catches Apollo/MUI and compile mistakes.
+- A **variant spec** is a cheap way to prove the agent is not memorizing one prompt.
 
 ### What I’d improve with more time
 
-- Parallel generation for independent tasks (with merge conflict handling).
 - AST-aware patches instead of full-file rewrites on fix.
-- Token/cost logging per step.
-- Optional “review” pass (LLM critic) before shell validation.
+- Persistent disk cache across runs keyed by model + prompt hash.
+- Stronger merge strategy if parallel tasks touch the same file (currently plans should avoid that).
+
+## Specs
+
+| File | Purpose |
+|------|---------|
+| `specs/car-inventory.spec.txt` | Full Car Inventory Manager (year filter optional extras) |
+| `specs/car-inventory-variant.spec.txt` | “Fleet Viewer” — no year filter, different heading, explicit test list |
 
 ## Repository layout
 
 ```
 ├── src/                 # Boilerplate (placeholder App — agent overwrites output copy)
 ├── agent/               # CLI agent source
-├── specs/               # Sample natural-language input
+├── specs/               # Natural-language inputs (primary + variant)
 ├── generated-app/       # Sample agent output (committed for reviewers)
 └── AGENT.md             # This file
 ```
@@ -96,9 +115,10 @@ Actual cost depends on spec length and retry count.
 ## Evaluation mapping
 
 | Criterion | How this repo addresses it |
-|-----------|------------------------------|
-| Task decomposition | `planner.ts` + ordered task execution |
-| Tool use | FS copy/write, `npm` typecheck/test |
-| Context management | Per-task file context caps |
-| Error recovery | Fix loop with compiler/test output |
-| Prompt design | Structured system prompts + JSON schema |
+|-----------|----------------------------|
+| Task decomposition | `planner.ts` + ordered / waved execution |
+| Tool use | FS copy/write, `npm` typecheck/test/build |
+| Context management | Per-task file context caps + prior sources |
+| Error recovery | Fix loop with compiler/test/build output |
+| Prompt design | Role-specific prompts + JSON schema + few-shot plan shape |
+| Creativity extras | Parallel waves, in-run cache, token/cost metering, reviewer agent |

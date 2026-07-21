@@ -14,8 +14,10 @@ config({ path: resolve(repoRoot, ".env") });
 const program = new Command();
 
 program
-  .name("car-agent")
-  .description("Agentic workflow: spec → plan → generate → validate")
+  .name("codegen-agent")
+  .description(
+    "Agentic workflow: spec → plan → generate → review → validate → fix"
+  )
   .requiredOption("-s, --spec <path>", "Path to natural-language spec file")
   .option("-o, --output <path>", "Output directory", "./generated-app")
   .option("-b, --boilerplate <path>", "Boilerplate root", repoRoot)
@@ -38,10 +40,11 @@ program
       model: opts.model,
     };
 
-    console.log("🚗 Car Inventory Codegen Agent");
+    console.log("🤖 Codegen Agent");
     console.log(`   spec: ${agentConfig.specPath}`);
     console.log(`   output: ${agentConfig.outputDir}`);
     console.log(`   provider: ${agentConfig.provider}`);
+    console.log(`   max-retries: ${agentConfig.maxRetries}`);
 
     await runAgent(agentConfig);
   });

@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
-import { createLlmClient } from "./llm.js";
+import { createLlmClient, formatUsageReport } from "./llm.js";
 import { createPlan, loadSpec } from "./planner.js";
-import { generateTask } from "./generator.js";
+import { generateTasksInWaves } from "./generator.js";
+import { reviewGeneratedApp } from "./reviewer.js";
 import { attemptFix, validateProject } from "./validator.js";
 import type { AgentConfig } from "./types.js";
 import { copyBoilerplate } from "./tools.js";
@@ -23,25 +24,46 @@ export async function runAgent(config: AgentConfig): Promise<void> {
     console.log(`     • [${t.id}] ${t.title}`);
   }
 
-  console.log("\n⚙️  Step 3: Generate code (task by task)...");
-  for (const task of tasks) {
-    console.log(`\n   → ${task.title}`);
-    const written = await generateTask(llm, spec, task, outputDir);
-    console.log(`     wrote: ${written.join(", ")}`);
+  console.log("\n⚙️  Step 3: Generate code (dependency waves, parallel when safe)...");
+  await generateTasksInWaves(
+    llm,
+    spec,
+    tasks,
+    outputDir,
+    (task) => console.log(`\n   → ${task.title}`),
+    (_task, written) => console.log(`     wrote: ${written.join(", ")}`)
+  );
+
+  console.log("\n🔎 Step 4: Reviewer pass (secondary LLM)...");
+  const review = await reviewGeneratedApp(llm, outputDir, spec);
+  if (review.ok) {
+    console.log("   → reviewer approved");
+  } else {
+    console.log(`   → reviewer found ${review.issues.length} issue(s):`);
+    for (const issue of review.issues.slice(0, 8)) {
+      console.log(`     • ${issue}`);
+    }
+    if (review.files.length > 0) {
+      console.log(`   → applied patches to ${review.files.length} file(s)`);
+    }
   }
 
-  console.log("\n✅ Step 4: Self-validate...");
+  console.log("\n✅ Step 5: Self-validate (typecheck + test + build)...");
   let validation = await validateProject(outputDir);
 
   let attempt = 0;
   while (!validation.success && attempt < config.maxRetries) {
     attempt += 1;
-    console.log(`\n🔧 Step 4.${attempt}: Fix errors (retry ${attempt}/${config.maxRetries})...`);
+    console.log(
+      `\n🔧 Step 5.${attempt}: Fix errors (retry ${attempt}/${config.maxRetries})...`
+    );
     console.log(validation.output.slice(0, 500));
     const fixedCount = await attemptFix(llm, outputDir, validation.output);
     console.log(`   → patched ${fixedCount} file(s)`);
     validation = await validateProject(outputDir);
   }
+
+  console.log(`\n📊 Usage\n${formatUsageReport(llm)}`);
 
   if (validation.success) {
     console.log("\n✨ Done! Generated app is ready:");

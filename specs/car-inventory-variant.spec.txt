@@ -1,0 +1,33 @@
+Fleet Viewer — Product Specification (variant)
+
+Build a React + TypeScript frontend inside the provided Vite boilerplate. The app uses Apollo Client against a mock GraphQL API (MSW). Do not add a real backend.
+
+This is a slightly different product than a full inventory manager: focus on browsing and adding vehicles with a leaner filter surface.
+
+Required features:
+1. Display a list of cars from the GetCars GraphQL query (already defined in src/graphql/queries.ts).
+2. Each car shows: make, model, year, color, and a responsive image.
+3. Responsive images: use the car's mobile URL when viewport ≤ 640px, tablet URL for 641–1023px, desktop URL for ≥ 1024px.
+4. Present each car in a Material UI Card component.
+5. Search bar to filter cars by model name (case-insensitive substring).
+6. Sorting controls: sort by year OR by make (both required), ascending or descending.
+7. Extract data fetching into a custom hook useCars() that wraps the GetCars query.
+8. "Add Car" form with fields make, model, year, color. Submit via the AddCar GraphQL mutation and refresh the list. Validate that all fields are present and year is a number before submitting.
+9. Unit tests covering:
+   - App loads cars and shows a loading state
+   - GraphQL / list error handling
+   - Model search
+   - Sort by year and sort by make
+   - Responsive image breakpoint selection
+   - Add Car form validation and successful mutation
+10. Page title / heading should be "Fleet Viewer" (not "Car Inventory Manager").
+
+Do NOT implement:
+- Year dropdown / year filter (search + sort only)
+- useCarFilters year-filter support is optional; prefer keeping filters to search + sort only
+
+Technical constraints:
+- Import GraphQL operations from @/graphql/queries.
+- Use @/types for the Car interface.
+- Keep main.tsx, mocks, and Apollo client configuration unchanged unless necessary.
+- Tests should use Vitest and @testing-library/react; use MockedProvider for GraphQL in component tests.

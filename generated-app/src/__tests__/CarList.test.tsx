@@ -24,10 +24,22 @@ describe("CarList", () => {
     render(<CarList cars={[mockCar]} loading={false} />);
     expect(screen.getByText("2024 Toyota Camry")).toBeInTheDocument();
     expect(screen.getByText("Color: Silver")).toBeInTheDocument();
+    expect(screen.getByTestId("car-card-1")).toBeInTheDocument();
   });
 
   it("shows empty message when no cars", () => {
     render(<CarList cars={[]} loading={false} />);
     expect(screen.getByTestId("empty-list")).toBeInTheDocument();
+  });
+
+  it("shows error message when fetch fails", () => {
+    render(
+      <CarList
+        cars={[]}
+        loading={false}
+        error={new Error("Failed to load cars")}
+      />
+    );
+    expect(screen.getByText("Failed to load cars")).toBeInTheDocument();
   });
 });

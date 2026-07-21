@@ -29,9 +29,14 @@ export async function validateProject(
     return { success: false, output: `TESTS FAILED:\n${tests.output}` };
   }
 
+  const build = await runValidation(outputDir, "build");
+  if (!build.success) {
+    return { success: false, output: `BUILD FAILED:\n${build.output}` };
+  }
+
   return {
     success: true,
-    output: `Typecheck and tests passed.\n${tests.output}`,
+    output: `Typecheck, tests, and build passed.\n${tests.output}`,
   };
 }
 

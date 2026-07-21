@@ -216,6 +216,7 @@ Beyond the code itself, we want to see **how you approach the problem**:
 | Agent source | [`agent/`](agent/) |
 | Agent architecture & runbook | [`AGENT.md`](AGENT.md) |
 | Sample spec | [`specs/car-inventory.spec.txt`](specs/car-inventory.spec.txt) |
+| Variant spec (generalization) | [`specs/car-inventory-variant.spec.txt`](specs/car-inventory-variant.spec.txt) |
 | Sample generated app | [`generated-app/`](generated-app/) |
 | API keys template | [`.env.example`](.env.example) |
 
@@ -238,6 +239,14 @@ cd agent && npm install
 npm run dev -- --spec ../specs/car-inventory.spec.txt --output ../generated-app-run
 ```
 
+To verify the agent responds to a **slightly different** spec (Fleet Viewer, no year filter):
+
+```bash
+npm run dev -- --spec ../specs/car-inventory-variant.spec.txt --output ../generated-app-variant
+```
+
+See [`AGENT.md`](AGENT.md) for architecture (plan → generate waves → reviewer → typecheck/test/build → fix), token metering, and design tradeoffs.
+
 ### Sample output (no API key needed)
 
 ```bash
@@ -245,6 +254,8 @@ cd generated-app
 npm install
 npm run dev
 npm run test
+npm run typecheck
+npm run build
 ```
 
 ---

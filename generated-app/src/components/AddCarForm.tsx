@@ -59,6 +59,7 @@ export default function AddCarForm({ onAdded }: AddCarFormProps) {
       )}
       <Box
         component="form"
+        noValidate
         onSubmit={handleSubmit}
         sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "flex-start" }}
       >

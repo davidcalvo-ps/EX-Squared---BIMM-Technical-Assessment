@@ -103,7 +103,7 @@ export async function readBoilerplateContext(
 
 export async function runValidation(
   outputDir: string,
-  command: "typecheck" | "test"
+  command: "typecheck" | "test" | "build"
 ): Promise<{ success: boolean; output: string }> {
   const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
   try {
